@@ -4,48 +4,40 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Product;
-use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class HomeController extends Controller
 {
     /**
-     * Affiche la page d'accueil avec produits vedettes et catégories
+     * Page d'accueil : dernières annonces et catégories (accessible aux visiteurs).
      */
-    public function index()
+    public function index(): Response
     {
-        // Récupère les catégories actives avec leurs compteurs de produits
-        $categories = Category::active()
-            ->sorted()
-            ->withCount('activeProducts')
-            ->get();
-       
-
-        // Récupère les produits vedettes (max 8)
-        $featuredProducts = Product::active()
-            ->featured()
-            ->with('category')
-            ->take(8)
-            ->get();
-
-        // Récupère les nouveaux produits (max 8)
-        $newProducts = Product::active()
-            ->with('category')
+        $recent = Product::published()
+            ->with(['category', 'images'])
             ->latest()
             ->take(8)
-            ->get();
+            ->get()
+            ->map(fn (Product $p) => [
+                'id' => $p->id,
+                'name' => $p->name,
+                'slug' => $p->slug,
+                'formatted_price' => $p->formatted_price,
+                'cover' => $p->cover_image_url,
+                'category' => $p->category?->only(['id', 'name', 'slug']),
+                'created_at' => $p->created_at?->diffForHumans(),
+            ]);
 
-        // Récupère les produits en promotion (max 8)
-        $saleProducts = Product::active()
-            ->whereNotNull('sale_price')
-            ->with('category')
-            ->take(8)
-            ->get();
-
-        return view('home', compact(
-            'categories',
-            'featuredProducts',
-            'newProducts',
-            'saleProducts'
-        ));
+        return Inertia::render('Home', [
+            'recentAnnonces' => $recent,
+            'categories' => Category::active()->sorted()->withCount('activeProducts')->get()
+                ->map(fn (Category $c) => [
+                    'id' => $c->id,
+                    'name' => $c->name,
+                    'slug' => $c->slug,
+                    'count' => $c->active_products_count,
+                ]),
+        ]);
     }
 }

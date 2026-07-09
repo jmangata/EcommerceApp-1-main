@@ -2,25 +2,25 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\OrderItem;
-use App\Enums\OrderStatus;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Stripe\Stripe;
+use Inertia\Inertia;
 use Stripe\Checkout\Session;
-
+use Stripe\Stripe;
 
 class CheckoutController extends Controller
 {
     // tester une commande
-   public function teststripe(Request $request)  {
-        
+    public function teststripe(Request $request)
+    {
 
-      $stripePriceId = "price_1SfjLLIm0fn9gxVOewEIs2tz" ;
+        $stripePriceId = 'price_1SfjLLIm0fn9gxVOewEIs2tz';
 
-      $quantity = 1;
- 
+        $quantity = 1;
+
         return $request->user()->checkout([$stripePriceId => $quantity], [
             'success_url' => route('checkout.success'),
             'cancel_url' => route('checkout.cancel'),
@@ -28,7 +28,7 @@ class CheckoutController extends Controller
 
     }
 
-/**
+    /**
      * Affiche la page de validation de commande
      */
     public function index()
@@ -36,14 +36,25 @@ class CheckoutController extends Controller
         $cart = auth()->user()->cart;
 
         // Redirige si panier vide
-        if (!$cart || $cart->isEmpty()) {
+        if (! $cart || $cart->isEmpty()) {
             return redirect()->route('cart.index')
                 ->with('error', 'Votre panier est vide.');
         }
 
-        $cart->load(['items.product.category']);
+        $cart->load(['items.product.images']);
 
-        return view('checkout.index', compact('cart'));
+        return Inertia::render('Checkout/Index', [
+            'user' => [
+                'name' => auth()->user()->name,
+                'email' => auth()->user()->email,
+            ],
+            'summary' => [
+                'subtotal' => $cart->formatted_subtotal,
+                'tax' => $cart->formatted_tax,
+                'shipping' => $cart->formatted_shipping,
+                'total' => $cart->formatted_total,
+            ],
+        ]);
     }
 
     /**
@@ -51,11 +62,11 @@ class CheckoutController extends Controller
      */
     public function process(Request $request)
     {
-        
+
         $cart = auth()->user()->cart;
 
         // Vérifie que le panier n'est pas vide
-        if (!$cart || $cart->isEmpty()) {
+        if (! $cart || $cart->isEmpty()) {
             return redirect()->route('cart.index')
                 ->with('error', 'Votre panier est vide.');
         }
@@ -83,7 +94,7 @@ class CheckoutController extends Controller
             // Crée la commande
             $order = Order::create([
                 'user_id' => auth()->id(),
-                'order_number' => 'CMD-' . strtoupper(uniqid()),
+                'order_number' => 'CMD-'.strtoupper(uniqid()),
                 'status' => OrderStatus::PENDING,
                 'subtotal' => $cart->subtotal,
                 'tax' => $cart->tax,
@@ -116,49 +127,47 @@ class CheckoutController extends Controller
 
             DB::commit();
 
+            Stripe::setApiKey(config('services.stripe.secret'));
 
-         Stripe::setApiKey(config('services.stripe.secret'));
+            $session = Session::create([
+                'mode' => 'payment',
 
-$session = Session::create([
-    'mode' => 'payment',
+                'line_items' => [[
+                    'price_data' => [
+                        'currency' => 'eur',
+                        'product_data' => [
+                            'name' => 'Commande #'.$order->id,
+                            'description' => 'Paiement de votre commande',
+                        ],
+                        'unit_amount' => (int) ($order->total * 100),
+                    ],
+                    'quantity' => 1,
+                ]],
 
-    'line_items' => [[
-        'price_data' => [
-            'currency' => 'eur',
-            'product_data' => [
-                'name' => 'Commande #' . $order->id,
-                'description' => 'Paiement de votre commande',
-            ],
-            'unit_amount' => (int) ($order->total * 100),
-        ],
-        'quantity' => 1,
-    ]],
+                'metadata' => [
+                    'order_id' => $order->id,
+                ],
 
-    'metadata' => [
-        'order_id' => $order->id,
-    ],
+                'success_url' => route('checkout.success', ['order' => $order->id]),
+                'cancel_url' => route('checkout.cancel', ['order' => $order->id]),
+            ]);
 
-    'success_url' => route('checkout.success', ['order' => $order->id]),
-    'cancel_url'  => route('checkout.cancel', ['order' => $order->id]),
-]);
+            $order->update([
+                'stripe_checkout_session_id' => $session->id,
+            ]);
 
-$order->update([
-    'stripe_checkout_session_id' => $session->id,
-]);
-
-return redirect($session->url);
-           /* return redirect()->route('checkout.success', $order)
-                ->with('success', 'Commande passée avec succès !');*/
+            return redirect($session->url);
+            /* return redirect()->route('checkout.success', $order)
+                 ->with('success', 'Commande passée avec succès !');*/
 
         } catch (\Exception $e) {
             DB::rollBack();
-            
+
             return back()
                 ->withInput()
-                ->with('error', 'Erreur lors de la commande : ' . $e->getMessage());
+                ->with('error', 'Erreur lors de la commande : '.$e->getMessage());
         }
     }
-    
 
     // commande réalisé
     public function success(Request $request)
@@ -171,7 +180,12 @@ return redirect($session->url);
             $cart->items()->delete();
         }
 
-        return view('checkout.success', compact('order'));
+        return Inertia::render('Checkout/Success', [
+            'order' => [
+                'number' => $order->order_number,
+                'total' => number_format($order->total, 2, ',', ' ').' €',
+            ],
+        ]);
     }
 
     // commande annulé

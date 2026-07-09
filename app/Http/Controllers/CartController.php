@@ -2,9 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Product;
 use App\Models\CartItem;
+use App\Models\Product;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 
 class CartController extends Controller
 {
@@ -14,10 +15,27 @@ class CartController extends Controller
     public function index()
     {
         $cart = auth()->user()->getOrCreateCart();
-        $cart->load(['items.product.category']);
+        $cart->load(['items.product.images']);
 
-        return view('cart.index', compact('cart'));
-       
+        return Inertia::render('Cart/Index', [
+            'items' => $cart->items->map(fn (CartItem $item) => [
+                'id' => $item->id,
+                'quantity' => $item->quantity,
+                'price' => $item->price,
+                'line_total' => number_format($item->quantity * $item->price, 2, ',', ' ').' €',
+                'product' => [
+                    'name' => $item->product?->name,
+                    'slug' => $item->product?->slug,
+                    'cover' => $item->product?->cover_image_url,
+                ],
+            ]),
+            'summary' => [
+                'subtotal' => $cart->formatted_subtotal,
+                'tax' => $cart->formatted_tax,
+                'shipping' => $cart->formatted_shipping,
+                'total' => $cart->formatted_total,
+            ],
+        ]);
     }
 
     /**
@@ -26,11 +44,11 @@ class CartController extends Controller
     public function add(Product $product)
     {
         // Vérifie que le produit est disponible
-        if (!$product->in_stock) { // si le produit n'est pas en stock affiche un message d'erreur
+        if (! $product->in_stock) { // si le produit n'est pas en stock affiche un message d'erreur
             return back()->with('error', 'Ce produit n\'est plus en stock.');
         }
 
-        $cart = auth()->user()->getOrCreateCart();// retourne le panier de l'utilisateur ou en crée un nouveau s'il n'existe pas
+        $cart = auth()->user()->getOrCreateCart(); // retourne le panier de l'utilisateur ou en crée un nouveau s'il n'existe pas
 
         // Vérifie si le produit est déjà dans le panier
         $cartItem = $cart->items()->where('product_id', $product->id)->first();

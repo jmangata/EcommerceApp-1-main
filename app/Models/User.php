@@ -2,17 +2,14 @@
 
 namespace App\Models;
 
-use App\Models\Cart;
-use App\Models\Order;
 use App\Enums\UserRole;
-
-use Illuminate\Notifications\Notifiable;
-use Illuminate\Database\Eloquent\Relations\HasOne;
-use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Foundation\Auth\User as Authenticatable;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable implements FilamentUser
 {
@@ -20,7 +17,7 @@ class User extends Authenticatable implements FilamentUser
 
     /**
      * Attributs assignables en masse
-     * 
+     *
      * @var array<int, string>
      */
     protected $fillable = [
@@ -37,7 +34,7 @@ class User extends Authenticatable implements FilamentUser
     /**
      * Attributs à cacher lors de la sérialisation
      * (pour les réponses JSON, etc.)
-     * 
+     *
      * @var array<int, string>
      */
     protected $hidden = [
@@ -48,7 +45,7 @@ class User extends Authenticatable implements FilamentUser
     /**
      * Casting des attributs
      * Le champ 'role' sera automatiquement casté en UserRole enum
-     * 
+     *
      * @return array<string, string>
      */
     protected function casts(): array
@@ -66,10 +63,8 @@ class User extends Authenticatable implements FilamentUser
 
     /**
      * Vérifie si l'utilisateur est un administrateur
-     * 
+     *
      * Usage : if ($user->isAdmin()) { ... }
-     * 
-     * @return bool
      */
     public function isAdmin(): bool
     {
@@ -78,10 +73,8 @@ class User extends Authenticatable implements FilamentUser
 
     /**
      * Vérifie si l'utilisateur est un client
-     * 
+     *
      * Usage : if ($user->isCustomer()) { ... }
-     * 
-     * @return bool
      */
     public function isCustomer(): bool
     {
@@ -95,10 +88,8 @@ class User extends Authenticatable implements FilamentUser
 
     /**
      * Obtient le label du rôle en français
-     * 
+     *
      * Usage : {{ $user->getRoleLabel() }}
-     * 
-     * @return string
      */
     public function getRoleLabel(): string
     {
@@ -112,28 +103,24 @@ class User extends Authenticatable implements FilamentUser
     /**
      * Un utilisateur peut avoir un panier actif
      * Relation One-to-One
-     * 
+     *
      * Usage : $user->cart
-     * 
-     * @return HasOne
      */
     public function cart(): HasOne
     {
         return $this->hasOne(Cart::class);
     }
-    
+
     public function getOrCreateCart()
-{
-    return $this->cart()->firstOrCreate([]);
-}
+    {
+        return $this->cart()->firstOrCreate([]);
+    }
 
     /**
      * Un utilisateur peut avoir plusieurs commandes
      * Relation One-to-Many
-     * 
+     *
      * Usage : $user->orders
-     * 
-     * @return HasMany
      */
     public function orders(): HasMany
     {
@@ -141,16 +128,25 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Un utilisateur peut publier plusieurs annonces.
+     * Relation One-to-Many (PUBLIER)
+     *
+     * Usage : $user->products
+     */
+    public function products(): HasMany
+    {
+        return $this->hasMany(Product::class);
+    }
+
+    /**
      * Obtient l'adresse complète formatée
      * Pratique pour affichage
-     * 
+     *
      * Usage : {{ $user->getFullAddress() }}
-     * 
-     * @return string|null
      */
     public function getFullAddress(): ?string
     {
-        if (!$this->address) {
+        if (! $this->address) {
             return null;
         }
 
@@ -165,5 +161,4 @@ class User extends Authenticatable implements FilamentUser
     /**
  * Récupère ou crée le panier de l'utilisateur
  */
-
 }

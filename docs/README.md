@@ -1,3 +1,14 @@
+# Documentation du projet
+
+## Vision Board App
+
+Les supports de conception fonctionnelle sont disponibles dans
+[`architecture/vision-board.md`](architecture/vision-board.md). Cette page
+regroupe le diagramme de cas d'utilisation ainsi que le MCD, le wireframe et
+le parcours utilisateur extraits du cahier des charges.
+
+---
+
 # 📚 Tutoriels E-commerce Laravel + Filament
 
 Bienvenue dans les tutoriels complets pour créer une boutique e-commerce avec Laravel 12, Filament 4 et Breeze Blade.
